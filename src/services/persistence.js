@@ -23,7 +23,7 @@ let savedRevision = 0
 let lastRequestedSnapshot = ''
 let scheduled = false
 
-// Створюємо копію поточних даних Pinia
+// Створюємо копію даних Pinia
 function makeSnapshot() {
   return JSON.parse(JSON.stringify({
     tasks: taskStore.tasks,
@@ -32,7 +32,18 @@ function makeSnapshot() {
   }))
 }
 
-// Послідовно записуємо зміни в IndexedDB
+// Перетворюємо дату з IndexedDB
+function parseSavedDate(value) {
+  if (!value) return null
+
+  const date = new Date(value)
+
+  return Number.isNaN(date.getTime())
+    ? null
+    : date
+}
+
+// Послідовно зберігаємо зміни в IndexedDB
 async function flushChanges() {
   if (!enabled || writing) return
 
@@ -44,10 +55,14 @@ async function flushChanges() {
       const snapshot = makeSnapshot()
 
       try {
-        await writeSnapshot(snapshot)
+        // Отримуємо фактичний час запису в базу
+        const lastSavedAt = await writeSnapshot(snapshot)
 
         savedRevision = targetRevision
-        persistenceState.lastSavedAt = new Date()
+
+        persistenceState.lastSavedAt =
+          parseSavedDate(lastSavedAt)
+
       } catch (error) {
         console.error(
           'TaskFlow: збереження не вдалося:',
@@ -66,12 +81,13 @@ async function flushChanges() {
     persistenceState.status = 'saved'
     persistenceState.error = ''
     persistenceState.canRetry = false
+
   } finally {
     writing = false
   }
 }
 
-// Запит на збереження актуального стану
+// Запит на збереження
 function requestSave(force = false) {
   if (!enabled) return
 
@@ -96,7 +112,7 @@ function requestSave(force = false) {
   void flushChanges()
 }
 
-// Не записуємо кожну зміну пошуку або фільтрів
+// Стежимо тільки за змінами даних
 function onStoreChanged() {
   if (scheduled) return
 
@@ -108,7 +124,7 @@ function onStoreChanged() {
   })
 }
 
-// Повторне збереження після помилки
+// Повторна спроба збереження
 export function retrySave() {
   if (
     !enabled ||
@@ -120,13 +136,15 @@ export function retrySave() {
   requestSave(true)
 }
 
-// Завантаження даних під час запуску TaskFlow
+// Відновлення IndexedDB під час запуску
 export async function initializePersistence(pinia) {
   taskStore = useTasksStore(pinia)
   projectStore = useProjectsStore(pinia)
 
   try {
     const snapshot = await readSnapshot()
+
+    let lastSavedAt = snapshot.lastSavedAt
 
     if (snapshot.initialized) {
       if (
@@ -138,6 +156,7 @@ export async function initializePersistence(pinia) {
         )
       }
 
+      // Відновлюємо наступний ID проєкту
       const calculatedNextId = Math.max(
         0,
         ...snapshot.projects.map((project) => {
@@ -164,14 +183,21 @@ export async function initializePersistence(pinia) {
       taskStore.$patch({
         tasks: snapshot.tasks
       })
+
     } else {
-      // Демонстраційні дані зберігаються
-      // тільки під час першого запуску
-      await writeSnapshot(makeSnapshot())
+      // Перший запуск: записуємо початкові дані
+      lastSavedAt = await writeSnapshot(
+        makeSnapshot()
+      )
     }
 
+    // Час відновлюємо саме з IndexedDB
+    persistenceState.lastSavedAt =
+      parseSavedDate(lastSavedAt)
+
     persistenceState.status = 'saved'
-    persistenceState.lastSavedAt = new Date()
+    persistenceState.error = ''
+    persistenceState.canRetry = false
 
     lastRequestedSnapshot = JSON.stringify(
       makeSnapshot()
@@ -179,7 +205,7 @@ export async function initializePersistence(pinia) {
 
     enabled = true
 
-    // Стежимо за змінами двох сховищ Pinia
+    // Автоматичне збереження змін Pinia
     taskStore.$subscribe(onStoreChanged, {
       detached: true,
       flush: 'sync'
@@ -189,6 +215,7 @@ export async function initializePersistence(pinia) {
       detached: true,
       flush: 'sync'
     })
+
   } catch (error) {
     console.error(
       'TaskFlow: IndexedDB недоступна:',
@@ -198,7 +225,7 @@ export async function initializePersistence(pinia) {
     persistenceState.status = 'error'
     persistenceState.error =
       'Не вдалося відкрити або відновити локальні дані. ' +
-      'Працює лише тимчасовий стан; наявну базу не перезаписано.'
+      'Наявну базу не перезаписано.'
 
     persistenceState.canRetry = false
   }

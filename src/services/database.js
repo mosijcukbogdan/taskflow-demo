@@ -53,12 +53,14 @@ export async function readSnapshot() {
     tasks,
     projects,
     initialized,
-    nextProjectId
+    nextProjectId,
+    lastSavedAt
   ] = await Promise.all([
     tx.objectStore('tasks').getAll(),
     tx.objectStore('projects').getAll(),
     tx.objectStore('metadata').get('initialized'),
-    tx.objectStore('metadata').get('nextProjectId')
+    tx.objectStore('metadata').get('nextProjectId'),
+    tx.objectStore('metadata').get('lastSavedAt')
   ])
 
   await tx.done
@@ -67,7 +69,8 @@ export async function readSnapshot() {
     tasks,
     projects,
     initialized: initialized === true,
-    nextProjectId
+    nextProjectId,
+    lastSavedAt: lastSavedAt ?? null
   }
 }
 
@@ -88,6 +91,8 @@ export async function writeSnapshot(snapshot) {
     projectStore.clear()
   ])
 
+  const lastSavedAt = new Date().toISOString()
+
   await Promise.all([
     ...snapshot.tasks.map(
       (task) => taskStore.put(task)
@@ -99,8 +104,14 @@ export async function writeSnapshot(snapshot) {
     metadataStore.put(
       snapshot.nextProjectId,
       'nextProjectId'
+    ),
+    metadataStore.put(
+      lastSavedAt,
+      'lastSavedAt'
     )
   ])
 
   await tx.done
+
+  return lastSavedAt
 }

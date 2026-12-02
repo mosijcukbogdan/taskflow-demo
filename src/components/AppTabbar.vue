@@ -24,6 +24,14 @@
       <f7-icon f7="info_circle_fill" />
       <span class="app-tab-label">Про застосунок</span>
     </f7-link>
+
+    <f7-link
+      href="/settings/"
+      :class="{ 'app-link-active': active === 'settings' }"
+    >
+      <f7-icon f7="gear_alt_fill" />
+      <span class="app-tab-label">Налаштування</span>
+    </f7-link>
   </f7-toolbar>
 </template>
 
@@ -35,3 +43,24 @@ defineProps({
   }
 })
 </script>
+
+<style scoped>
+.app-tabbar :deep(a) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.app-tab-label {
+  display: block;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .app-tab-label {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+}
+</style>

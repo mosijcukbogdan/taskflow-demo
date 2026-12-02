@@ -51,7 +51,10 @@ const saveMessage = computed(() => {
   }
 
   if (persistenceState.status === 'saved') {
-    return 'Усі зміни збережено в цьому браузері.'
+    return persistenceState.lastSavedAt
+      ? 'Усі зміни збережено в цьому браузері. Останнє збереження: ' +
+        new Date(persistenceState.lastSavedAt).toLocaleString('uk-UA')
+      : 'Усі зміни збережено в цьому браузері.'
   }
 
   return persistenceState.error ||
