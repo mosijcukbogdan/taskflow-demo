@@ -18,6 +18,14 @@
     </f7-link>
 
     <f7-link
+      href="/server-data/"
+      :class="{ 'app-link-active': active === 'server-data' }"
+    >
+      <f7-icon f7="cloud_fill" />
+      <span class="app-tab-label">Серверні дані</span>
+    </f7-link>
+
+    <f7-link
       href="/about/"
       :class="{ 'app-link-active': active === 'about' }"
     >

@@ -3,6 +3,7 @@ import HomePage from './pages/HomePage.vue'
 import TasksPage from './pages/TasksPage.vue'
 import AboutPage from './pages/AboutPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
+import ServerDataPage from './pages/ServerDataPage.vue'
 
 const routes = [
   {
@@ -20,6 +21,10 @@ const routes = [
   {
     path: '/settings/',
     component: SettingsPage
+  },
+  {
+    path: '/server-data/',
+    component: ServerDataPage
   }
 ]
 
